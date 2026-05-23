@@ -1,15 +1,5 @@
-import 'package:firebase_auth/firebase_auth.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:terrasense/features/auth/data/auth_service.dart';
-
-/// Provides the [AuthService] singleton.
-final authServiceProvider = Provider<AuthService>((ref) {
-  return AuthService();
-});
-
-/// Streams the current Firebase auth state.
-/// Emits `null` when signed out, a [User] when signed in.
-final authStateProvider = StreamProvider<User?>((ref) {
-  final authService = ref.watch(authServiceProvider);
-  return authService.authStateChanges;
-});
+// Auth providers now live in the backend composition root
+// (core/backend/backend_providers.dart) behind the AuthProvider port.
+// This file re-exports them so feature code keeps a stable import path.
+export 'package:terrasense/core/backend/backend_providers.dart'
+    show authProvider, authStateProvider;

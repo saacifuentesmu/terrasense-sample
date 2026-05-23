@@ -1,44 +1,51 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
+// Hide firebase_auth's own `AuthProvider` so our port name resolves here.
+import 'package:firebase_auth/firebase_auth.dart' hide AuthProvider;
 import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
+import 'package:terrasense/core/backend/ports/auth_provider.dart';
 import 'package:terrasense/core/constants/app_constants.dart';
 import 'package:terrasense/core/utils/app_logger.dart';
 
-/// Exception thrown when the user authenticates successfully but is not
-/// authorized to access the app's Firestore data.
-class UnauthorizedUserException implements Exception {
-  const UnauthorizedUserException(this.email);
-  final String? email;
-
-  @override
-  String toString() => 'UnauthorizedUserException: $email';
-}
-
-class AuthService {
-  AuthService({
+/// Firebase implementation of the [AuthProvider] port.
+///
+/// This is the template's default backend. All Firebase-specific knowledge
+/// (FirebaseAuth, Google credential exchange, Firestore authorization check)
+/// lives behind the port, so consumers never import firebase_auth.
+class FirebaseAuthProvider implements AuthProvider {
+  FirebaseAuthProvider({
     FirebaseAuth? auth,
     GoogleSignIn? googleSignIn,
     FirebaseFirestore? firestore,
-  })  : _auth = auth ?? FirebaseAuth.instance,
-        _googleSignIn = googleSignIn ?? GoogleSignIn(),
-        _firestore = firestore ?? FirebaseFirestore.instance;
+  }) : _auth = auth ?? FirebaseAuth.instance,
+       _googleSignIn = googleSignIn ?? GoogleSignIn(),
+       _firestore = firestore ?? FirebaseFirestore.instance;
 
   final FirebaseAuth _auth;
   final GoogleSignIn _googleSignIn;
   final FirebaseFirestore _firestore;
 
-  User? get currentUser => _auth.currentUser;
-  bool get isLoggedIn => currentUser != null;
+  static AuthUser? _toAuthUser(User? user) {
+    if (user == null) return null;
+    return AuthUser(
+      id: user.uid,
+      email: user.email,
+      displayName: user.displayName,
+    );
+  }
 
-  Stream<User?> get authStateChanges => _auth.authStateChanges();
+  @override
+  AuthUser? get currentUser => _toAuthUser(_auth.currentUser);
 
-  /// Signs in with Google and verifies the account has Firestore access.
-  ///
-  /// Throws [UnauthorizedUserException] if the user authenticates but
-  /// Firestore denies access. In that case the user is automatically
-  /// signed out.
-  Future<User?> signInWithGoogle() async {
+  @override
+  bool get isLoggedIn => _auth.currentUser != null;
+
+  @override
+  Stream<AuthUser?> get authStateChanges =>
+      _auth.authStateChanges().map(_toAuthUser);
+
+  @override
+  Future<AuthUser?> signInWithGoogle() async {
     try {
       final googleUser = await _googleSignIn.signIn();
       if (googleUser == null) {
@@ -63,7 +70,7 @@ class AuthService {
         throw UnauthorizedUserException(user.email);
       }
 
-      return user;
+      return _toAuthUser(user);
     } on UnauthorizedUserException {
       rethrow;
     } on FirebaseAuthException catch (e, s) {
@@ -74,11 +81,7 @@ class AuthService {
       );
       return null;
     } on Exception catch (e, s) {
-      appLogger.e(
-        'Error during Google sign-in',
-        error: e,
-        stackTrace: s,
-      );
+      appLogger.e('Error during Google sign-in', error: e, stackTrace: s);
       return null;
     }
   }
@@ -103,6 +106,7 @@ class AuthService {
     }
   }
 
+  @override
   Future<void> signOut() async {
     try {
       await _googleSignIn.signOut();

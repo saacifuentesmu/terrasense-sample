@@ -19,10 +19,23 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await dotenv.load();
 
-  await Firebase.initializeApp(
-    options: DefaultFirebaseOptions.currentPlatform,
-  );
-  appLogger.i('Firebase initialized');
+  // Idempotent: on Android the firebase_core plugin may auto-create the
+  // [DEFAULT] app from the native google-services.json before main() runs.
+  // The Dart-side Firebase.apps list doesn't always reflect that yet, so we
+  // also catch [core/duplicate-app] and reuse the existing app.
+  try {
+    await Firebase.initializeApp(
+      options: DefaultFirebaseOptions.currentPlatform,
+    );
+    appLogger.i('Firebase initialized');
+  } on FirebaseException catch (e) {
+    if (e.code == 'duplicate-app') {
+      Firebase.app();
+      appLogger.i('Firebase already initialized — reusing [DEFAULT] app');
+    } else {
+      rethrow;
+    }
+  }
 
   try {
     await FirebaseAppCheck.instance.activate(

@@ -30,10 +30,29 @@ flutter pub get
 # Create .env file
 cp .env.example .env
 
-# Generate Freezed models
-dart run build_runner build --delete-conflicting-outputs
+flutter run --flavor dev --dart-define=FLAVOR=dev
+```
 
-flutter run
+> Freezed/json_serializable output is committed, so codegen is **not** required
+> to run the app. Only re-run it after changing a model:
+> `dart run build_runner build --delete-conflicting-outputs`
+
+### Flavors
+
+The app ships two Android product flavors on the `env` dimension (see
+`android/app/build.gradle.kts`): **`dev`** (app ID `io.seekio.terrasense.dev`)
+and **`prod`** (`io.seekio.terrasense`). With flavors declared, Gradle never
+produces a plain `app-debug.apk` — so **every `flutter run`/`flutter build`
+command must pass `--flavor`**, or the tool fails with *"Gradle build failed to
+produce an .apk file."*
+
+Pair it with `--dart-define=FLAVOR=<dev|prod>`: that flag selects the Firebase
+config in `lib/firebase_options.dart` (defaults to **prod** when unset). Keep
+the two in sync, or a `dev` build will talk to the prod Firebase project.
+
+```bash
+flutter run --flavor dev  --dart-define=FLAVOR=dev   # dev
+flutter run --flavor prod --dart-define=FLAVOR=prod  # prod
 ```
 
 ### Firebase
@@ -62,6 +81,25 @@ lib/
     ├── sync/                    # Offline-first sync engine
     └── settings/                # Palette picker, about, sign out
 ```
+
+## Backend architecture (Ports & Adapters)
+
+The backend lives behind interfaces so a product can target any backend
+(Firebase, REST, Azure, AWS) by writing one adapter and flipping one config
+value — consumers never change. See [`../BACKEND_PORTS.md`](../BACKEND_PORTS.md)
+for the full pattern.
+
+- **Ports** (interfaces): `lib/core/backend/ports/`
+- **Adapters** (impls): `lib/core/backend/adapters/` — `FirebaseAuthProvider`
+  (default) + `RestAuthProvider` (stub)
+- **Composition root**: `lib/core/backend/backend_providers.dart` — the
+  `authProvider` Riverpod provider selects the adapter from `AppConstants.backend.auth`
+- **Switch backend**: set `AppConstants.backend.auth` (`Backend.firebase | Backend.rest`)
+
+The **auth** path is the reference implementation (screens, router, and settings
+all depend on the `AuthProvider` port — no `firebase_auth` import outside the
+adapter). `DataStore`, `FileStore`, and `DevicePairing` ports follow the same
+shape (not yet extracted).
 
 ## Customizing for a New Product
 
@@ -100,7 +138,7 @@ All product-specific values live in **one file**: `lib/core/constants/app_consta
     ```bash
     flutter clean && flutter pub get
     dart run build_runner build --delete-conflicting-outputs
-    flutter run
+    flutter run --flavor dev --dart-define=FLAVOR=dev
     ```
 
 ### To change the data model (CSV columns)
@@ -141,20 +179,21 @@ for non-fatal errors.
 ### Debug APK (quick, no signing required)
 
 ```bash
-flutter build apk --debug
+flutter build apk --debug --flavor prod --dart-define=FLAVOR=prod
 ```
 
-Output: `build/app/outputs/flutter-apk/app-debug.apk`
+Output: `build/app/outputs/flutter-apk/app-prod-debug.apk`
+(use `--flavor dev --dart-define=FLAVOR=dev` for `app-dev-debug.apk`)
 
 ### Release APK (optimized, smaller)
 
 The release build is currently signed with debug keys (suitable for internal testing):
 
 ```bash
-flutter build apk --release
+flutter build apk --release --flavor prod --dart-define=FLAVOR=prod
 ```
 
-Output: `build/app/outputs/flutter-apk/app-release.apk`
+Output: `build/app/outputs/flutter-apk/app-prod-release.apk`
 
 ### Distributing to testers
 

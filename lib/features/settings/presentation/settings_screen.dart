@@ -54,8 +54,7 @@ class SettingsScreen extends ConsumerWidget {
             leading: const Icon(Icons.logout),
             title: Text(l.logout),
             onTap: () async {
-              final authService = ref.read(authServiceProvider);
-              await authService.signOut();
+              await ref.read(authProvider).signOut();
             },
           ),
         ],

@@ -1,8 +1,21 @@
+/// Which backend implements a given capability. Selected at startup by the
+/// composition root in core/backend/. Add capabilities (data, files, ...) here
+/// as their ports land.
+enum Backend { firebase, rest }
+
+class BackendConfig {
+  const BackendConfig({required this.auth});
+  final Backend auth;
+}
+
 abstract final class AppConstants {
   // ---- Branding ----
   static const appName = 'TerraSense';
   static const companyName = 'Seekio';
   static const appId = 'io.seekio.terrasense';
+
+  // ---- Backend selection ----
+  static const backend = BackendConfig(auth: Backend.firebase);
 
   // ---- Devices ----
 
@@ -29,9 +42,20 @@ abstract final class AppConstants {
 
   // ---- CSV ----
   static const csvHeaders = [
-    'Día', 'T Sala', 'T1', 'T2', 'T3', 'T4',
-    'V', 'R', 'CO2', '%HR', 'Riegos (L)',
-    'Observaciones', 'Fecha', 'Hora',
+    'Día',
+    'T Sala',
+    'T1',
+    'T2',
+    'T3',
+    'T4',
+    'V',
+    'R',
+    'CO2',
+    '%HR',
+    'Riegos (L)',
+    'Observaciones',
+    'Fecha',
+    'Hora',
   ];
 
   /// Local CSV filename pattern.

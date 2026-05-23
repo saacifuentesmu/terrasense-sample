@@ -3,9 +3,9 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:terrasense/core/backend/ports/auth_provider.dart';
 import 'package:terrasense/core/extensions/extensions.dart';
 import 'package:terrasense/core/utils/error_handler.dart';
-import 'package:terrasense/features/auth/data/auth_service.dart';
 import 'package:terrasense/features/auth/providers/auth_providers.dart';
 import 'package:terrasense/features/sync/providers/sync_providers.dart';
 
@@ -22,8 +22,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   Future<void> _signIn() async {
     setState(() => _isLoading = true);
     try {
-      final authService = ref.read(authServiceProvider);
-      final user = await authService.signInWithGoogle();
+      final auth = ref.read(authProvider);
+      final user = await auth.signInWithGoogle();
       if (user != null && mounted) {
         // Fire-and-forget: download latest files for all devices.
         // Force past the throttle — this is a one-shot per session.

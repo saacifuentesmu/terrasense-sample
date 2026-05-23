@@ -36,8 +36,7 @@ class DeviceListScreen extends ConsumerWidget {
             icon: const Icon(Icons.logout),
             tooltip: l.logout,
             onPressed: () async {
-              final authService = ref.read(authServiceProvider);
-              await authService.signOut();
+              await ref.read(authProvider).signOut();
             },
           ),
         ],
