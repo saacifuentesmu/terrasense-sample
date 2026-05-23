@@ -42,12 +42,15 @@ class _SyncControllerState extends ConsumerState<SyncController>
     ref.read(syncStateProvider.notifier).refreshPendingCount();
     _initialized = true;
 
-    // Initial sync after a short delay to let the UI settle.
-    await Future<void>.delayed(const Duration(seconds: 2));
-    if (mounted && _isAuthenticated) {
-      appLogger.d('Sync: Initial sync on startup');
-      await ref.read(syncStateProvider.notifier).sync();
-    }
+    // Trigger the initial sync once the first frame has rendered, rather
+    // than a fixed delay. Avoids racing the UI on slower devices and
+    // wasted wait on faster ones.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _isAuthenticated) {
+        appLogger.d('Sync: Initial sync on startup');
+        ref.read(syncStateProvider.notifier).sync();
+      }
+    });
   }
 
   @override

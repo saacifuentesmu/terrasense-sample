@@ -4,7 +4,7 @@
 
 IoT farm monitoring companion app by **Seekio**, built with Flutter.
 
-Doubles as a **reusable template** for building companion apps for any IoT/electronic product.
+Structured as a **starting point** for IoT companion apps: product-specific values (device names, counts, IDs, Firestore collections, CSV schema) are centralised in `app_constants.dart`. Reusing this for a new product is a rebrand + Firestore schema migration, not a translation — the data shape itself ships in Spanish (`ciclos`, `bolsas`, `Día`, `T Sala`, …) and any new product should define its own schema rather than reuse these names.
 
 ## Stack
 

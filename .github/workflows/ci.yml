@@ -1,0 +1,88 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Pub get
+        run: flutter pub get
+
+      # CI uses placeholder secrets. Real .env / google-services.json are
+      # required for a runtime-functional build; analyze + test + debug
+      # build don't need them.
+      - name: Write placeholder .env
+        run: |
+          cat > .env <<'EOF'
+          FIREBASE_API_KEY=
+          FIREBASE_PROJECT_ID=
+          SENTRY_DSN=
+          SENTRY_TRACES_SAMPLE_RATE=0.0
+          FIREBASE_APP_CHECK_DEBUG_TOKEN=
+          EOF
+
+      # google-services.json must be valid JSON for Gradle's google-services
+      # plugin even on a debug build. These are syntactically valid stubs
+      # using a Firebase-format project number / app id placeholder.
+      - name: Write placeholder google-services.json
+        run: |
+          for FLAVOR in dev prod; do
+            mkdir -p android/app/src/$FLAVOR
+            cat > android/app/src/$FLAVOR/google-services.json <<'EOF'
+          {
+            "project_info": {
+              "project_number": "000000000000",
+              "project_id": "ci-placeholder",
+              "storage_bucket": "ci-placeholder.appspot.com"
+            },
+            "client": [
+              {
+                "client_info": {
+                  "mobilesdk_app_id": "1:000000000000:android:0000000000000000",
+                  "android_client_info": { "package_name": "io.seekio.terrasense" }
+                },
+                "api_key": [ { "current_key": "AIza0000000000000000000000000000000000" } ],
+                "services": { "appinvite_service": { "other_platform_oauth_client": [] } }
+              },
+              {
+                "client_info": {
+                  "mobilesdk_app_id": "1:000000000000:android:0000000000000001",
+                  "android_client_info": { "package_name": "io.seekio.terrasense.dev" }
+                },
+                "api_key": [ { "current_key": "AIza0000000000000000000000000000000000" } ],
+                "services": { "appinvite_service": { "other_platform_oauth_client": [] } }
+              }
+            ],
+            "configuration_version": "1"
+          }
+          EOF
+          done
+
+      - name: Generate code
+        run: dart run build_runner build --delete-conflicting-outputs
+
+      - name: Analyze
+        run: flutter analyze --no-fatal-infos
+
+      - name: Test
+        run: flutter test
+
+      - name: Build debug APK (dev flavor)
+        run: flutter build apk --debug --flavor dev --dart-define=FLAVOR=dev

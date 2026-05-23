@@ -6,7 +6,6 @@ import 'package:terrasense/core/constants/app_constants.dart';
 import 'package:terrasense/core/utils/app_logger.dart';
 
 class CsvUtils {
-  /// Standard CSV headers — order must match CsvRow.toList().
   static const List<String> headers = AppConstants.csvHeaders;
 
   static const _eol = '\r\n';
