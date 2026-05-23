@@ -48,6 +48,9 @@ app.*.map.json
 .env
 
 # Firebase config (never commit — use the .example files as templates)
+lib/firebase_options.dart
+lib/firebase_options_dev.dart
+lib/firebase_options_prod.dart
 android/app/src/dev/google-services.json
 android/app/src/prod/google-services.json
 android/app/google-services.json

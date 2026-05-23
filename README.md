@@ -60,7 +60,17 @@ flutter run --flavor prod --dart-define=FLAVOR=prod  # prod
 1. Create a Firebase project with Auth, Firestore, and Storage enabled
 2. Add your Android app and download `google-services.json` → `android/app/`
 3. Add SHA-1 fingerprint (for Google Sign-In) and SHA-256 (for App Check)
-4. Run `flutterfire configure` or create `lib/firebase_options.dart` manually
+4. Copy the three `lib/firebase_options*.example.dart` templates to their
+   non-example names (`firebase_options.dart`, `firebase_options_dev.dart`,
+   `firebase_options_prod.dart`) and fill in your project's keys. These three
+   are gitignored — never commit real keys. Use `flutterfire configure` to
+   generate the `_dev` and `_prod` contents.
+
+```bash
+cp lib/firebase_options.example.dart      lib/firebase_options.dart
+cp lib/firebase_options_dev.example.dart  lib/firebase_options_dev.dart
+cp lib/firebase_options_prod.example.dart lib/firebase_options_prod.dart
+```
 
 ## Project Structure
 
@@ -219,6 +229,6 @@ GitHub Actions (`.github/workflows/ci.yml`): analyze → test → build on PR an
 | Environment secrets | `.env` |
 | Android app ID | `android/app/build.gradle.kts` |
 | iOS bundle ID | `ios/Runner.xcodeproj/project.pbxproj` |
-| Firebase config | `lib/firebase_options.dart` (via `flutterfire configure`) |
+| Firebase config | `lib/firebase_options*.dart` (copy from `*.example.dart`, gitignored) |
 | Routes | `lib/core/router/app_router.dart` |
 | Features | `lib/features/` (add/remove feature folders) |
