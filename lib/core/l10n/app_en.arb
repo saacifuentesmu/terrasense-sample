@@ -1,0 +1,152 @@
+{
+  "@@locale": "en",
+  "appTitle": "TerraSense",
+  "@appTitle": {
+    "description": "The title of the application"
+  },
+
+  "login": "Sign in",
+  "loginWithGoogle": "Sign in with Google",
+  "signInCancelled": "Sign-in cancelled",
+  "logout": "Sign out",
+
+  "devices": "Devices",
+  "settings": "Settings",
+  "enter": "Enter",
+  "read": "Read",
+  "noCycles": "No cycles",
+  "cycleInfo": "Cycle {number} — {date} ({bags} bags)",
+  "@cycleInfo": {
+    "placeholders": {
+      "number": { "type": "int" },
+      "date": { "type": "String" },
+      "bags": { "type": "int" }
+    }
+  },
+
+  "syncStatus": "Sync Status",
+  "syncing": "Syncing…",
+  "syncedJustNow": "Synced just now",
+  "syncedMinAgo": "Synced {min} min ago",
+  "@syncedMinAgo": {
+    "placeholders": { "min": { "type": "int" } }
+  },
+  "tapToSync": "Tap to sync",
+  "pendingUploadsCount": "{count} pending — tap to sync",
+  "@pendingUploadsCount": {
+    "placeholders": { "count": { "type": "int" } }
+  },
+
+  "cycle": "Cycle",
+  "currentCycle": "Current cycle",
+  "editToSwitch": "Edit to switch",
+  "enterNewCycle": "Enter new cycle",
+  "newCycle": "New Cycle",
+  "newCycleTitle": "New Cycle ({number})",
+  "@newCycleTitle": {
+    "placeholders": { "number": { "type": "int" } }
+  },
+  "switchedToCycle": "Switched to cycle {number}.",
+  "@switchedToCycle": {
+    "placeholders": { "number": { "type": "int" } }
+  },
+  "cycleCreated": "Cycle {number} created ({bags} bags).",
+  "@cycleCreated": {
+    "placeholders": {
+      "number": { "type": "int" },
+      "bags": { "type": "int" }
+    }
+  },
+  "cycleCreateFailed": "Failed to create cycle in cloud.",
+  "invalidCycleNumber": "Enter a valid cycle number.",
+  "numberOfBags": "Number of bags",
+  "required": "Required",
+  "mustBePositive": "Must be > 0",
+  "next": "Next",
+
+  "startDate": "Start",
+  "start": "Start",
+  "bags": "Bags",
+  "dayLabel": "Day",
+  "dayValue": "Day: {day}",
+  "@dayValue": {
+    "placeholders": { "day": { "type": "int" } }
+  },
+
+  "entryDateTime": "Entry: {dateTime}",
+  "@entryDateTime": {
+    "placeholders": { "dateTime": { "type": "String" } }
+  },
+
+  "temperatures": "Temperatures",
+  "roomTemp": "Room (°C)",
+  "bag1": "Bag 1 (°C)",
+  "bag2": "Bag 2 (°C)",
+  "bag3": "Bag 3 (°C)",
+  "bag4": "Bag 4 (°C)",
+  "room": "Room",
+  "humidity": "Humidity (%)",
+  "co2": "CO₂ (ppm)",
+  "damper": "Damper",
+  "ventilation": "Ventilation (%)",
+  "recirculation": "Recirculation (%)",
+  "irrigationAndObs": "Irrigation & Observations",
+  "irrigation": "Irrigation (L)",
+  "observations": "Observations",
+
+  "save": "Save",
+  "saveData": "Save Data",
+  "dataSaved": "Data saved locally.",
+  "fixErrors": "Please fix the errors.",
+  "cancel": "Cancel",
+  "error": "Error",
+  "retry": "Retry",
+  "dismiss": "Dismiss",
+  "ok": "OK",
+
+  "invalidNumber": "Invalid number",
+  "invalidInteger": "Invalid integer",
+  "tempRange": "10–40 °C",
+  "humidityRange": "0–100 %",
+  "co2Range": "0–5000 ppm",
+  "percentRange": "0–100 %",
+  "cannotBeNegative": "Cannot be negative",
+
+  "selectCycle": "Select a cycle above to view data.",
+  "noData": "No data.",
+  "headersOnly": "File only contains headers — no entries yet.",
+  "noCyclesForDevice": "No cycles recorded for this device.",
+  "noDataForCycle": "No data found for cycle {number} (checked local and cloud).",
+  "@noDataForCycle": {
+    "placeholders": { "number": { "type": "int" } }
+  },
+  "errorReading": "Error reading data: {detail}",
+  "@errorReading": {
+    "placeholders": { "detail": { "type": "String" } }
+  },
+  "readTitle": "{device} — Read",
+  "@readTitle": {
+    "placeholders": { "device": { "type": "String" } }
+  },
+  "cycleChip": "Cycle {number}\n{date}",
+  "@cycleChip": {
+    "placeholders": {
+      "number": { "type": "int" },
+      "date": { "type": "String" }
+    }
+  },
+
+  "about": "About",
+  "account": "Account",
+  "themeMode": "Theme",
+  "systemTheme": "System",
+  "lightTheme": "Light",
+  "darkTheme": "Dark",
+
+  "loadingCycles": "Loading...",
+  "errorLoadingCycles": "Error loading cycles",
+
+  "colorPalette": "Color palette",
+
+  "unauthorizedAccount": "Account not authorized"
+}
