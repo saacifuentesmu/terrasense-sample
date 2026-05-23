@@ -9,19 +9,19 @@ import 'package:terrasense/features/sync/data/sync_service.dart';
 import '../../../helpers/mock_services.dart';
 
 void main() {
-  late MockStorageService mockStorage;
-  late MockFirestoreService mockFirestore;
+  late MockFileStore mockFileStore;
+  late MockDataStore mockDataStore;
   late SharedPreferences prefs;
   late SyncService service;
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     prefs = await SharedPreferences.getInstance();
-    mockStorage = MockStorageService();
-    mockFirestore = MockFirestoreService();
+    mockFileStore = MockFileStore();
+    mockDataStore = MockDataStore();
     service = SyncService(
-      storage: mockStorage,
-      firestore: mockFirestore,
+      fileStore: mockFileStore,
+      dataStore: mockDataStore,
       prefs: prefs,
     );
   });
@@ -47,22 +47,23 @@ void main() {
       await service.markForUpload('Iglú 1', 1314);
 
       final service2 = SyncService(
-        storage: mockStorage,
-        firestore: mockFirestore,
+        fileStore: mockFileStore,
+        dataStore: mockDataStore,
         prefs: prefs,
       );
       expect(service2.pendingUploadCount, 1);
     });
 
-    test('handles device names containing _<digits> without collision',
-        () async {
-      // Old key format split on last _, so "Sensor_3" + cycle 12 collided
-      // with "Sensor" + cycle 3_12. New format is a structured JSON list
-      // so both entries must be tracked separately.
-      await service.markForUpload('Sensor_3', 12);
-      await service.markForUpload('Sensor', 3);
-      expect(service.pendingUploadCount, 2);
-    });
+    test(
+      'handles device names containing _<digits> without collision',
+      () async {
+        // Device name + cycle must round-trip distinctly even when the name
+        // ends in `_<digits>` (`"Sensor_3" + 12` vs `"Sensor" + 3_12`).
+        await service.markForUpload('Sensor_3', 12);
+        await service.markForUpload('Sensor', 3);
+        expect(service.pendingUploadCount, 2);
+      },
+    );
 
     test('migrates legacy Map<String,bool> encoding on read', () async {
       // Seed prefs with the old format. The service should read it, recover
@@ -77,8 +78,8 @@ void main() {
       });
       final prefs2 = await SharedPreferences.getInstance();
       final migrated = SyncService(
-        storage: mockStorage,
-        firestore: mockFirestore,
+        fileStore: mockFileStore,
+        dataStore: mockDataStore,
         prefs: prefs2,
       );
       expect(migrated.pendingUploadCount, 2);
@@ -138,13 +139,14 @@ void main() {
     }) async {
       for (final (name, cycle) in entries) {
         if (createFiles) {
-          File('${tempDir.path}/${name}_$cycle.csv')
-              .writeAsStringSync('header\nrow');
+          File(
+            '${tempDir.path}/${name}_$cycle.csv',
+          ).writeAsStringSync('header\nrow');
         }
       }
       return SyncService(
-        storage: mockStorage,
-        firestore: mockFirestore,
+        fileStore: mockFileStore,
+        dataStore: mockDataStore,
         prefs: prefs,
         localPathResolver: (name, cycle) async =>
             '${tempDir.path}/${name}_$cycle.csv',
@@ -161,10 +163,12 @@ void main() {
       expect(svc.pendingUploadCount, 2);
 
       // Iglú 1 succeeds, Iglú 2 fails.
-      when(() => mockStorage.uploadCsv(any(), 'Iglú 1', 1314))
-          .thenAnswer((_) async => true);
-      when(() => mockStorage.uploadCsv(any(), 'Iglú 2', 1320))
-          .thenAnswer((_) async => false);
+      when(
+        () => mockFileStore.uploadCsv(any(), 'Iglú 1', 1314),
+      ).thenAnswer((_) async => true);
+      when(
+        () => mockFileStore.uploadCsv(any(), 'Iglú 2', 1320),
+      ).thenAnswer((_) async => false);
 
       final uploaded = await svc.uploadPendingForTest();
       expect(uploaded, 1);
@@ -178,29 +182,28 @@ void main() {
       expect(decoded.first['cycle'], 1320);
     });
 
-    test('retains queue entry when local file is missing (#1 regression)',
-        () async {
-      // Intentionally do NOT create the file on disk.
-      final svc = await buildServiceWithFiles(
-        [('Iglú 1', 1314)],
-        createFiles: false,
-      );
+    test('retains queue entry when local file is missing', () async {
+      // Intentionally do NOT create the file on disk. The entry must stay
+      // queued so a transient FS error doesn't silently drop pending uploads.
+      final svc = await buildServiceWithFiles([
+        ('Iglú 1', 1314),
+      ], createFiles: false);
       await svc.markForUpload('Iglú 1', 1314);
       expect(svc.pendingUploadCount, 1);
 
       final uploaded = await svc.uploadPendingForTest();
       expect(uploaded, 0);
-      // Must NOT be silently dropped — the fix in #1.
       expect(svc.pendingUploadCount, 1);
-      verifyNever(() => mockStorage.uploadCsv(any(), any(), any()));
+      verifyNever(() => mockFileStore.uploadCsv(any(), any(), any()));
     });
 
     test('retains queue entry when uploadCsv throws', () async {
       final svc = await buildServiceWithFiles([('Iglú 1', 1314)]);
       await svc.markForUpload('Iglú 1', 1314);
 
-      when(() => mockStorage.uploadCsv(any(), any(), any()))
-          .thenThrow(Exception('network error'));
+      when(
+        () => mockFileStore.uploadCsv(any(), any(), any()),
+      ).thenThrow(Exception('network error'));
 
       final uploaded = await svc.uploadPendingForTest();
       expect(uploaded, 0);

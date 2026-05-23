@@ -1,7 +1,7 @@
 import 'package:mocktail/mocktail.dart';
-import 'package:terrasense/features/devices/data/firestore_service.dart';
-import 'package:terrasense/features/devices/data/storage_service.dart';
+import 'package:terrasense/core/backend/ports/data_store.dart';
+import 'package:terrasense/core/backend/ports/file_store.dart';
 
-class MockStorageService extends Mock implements StorageService {}
+class MockFileStore extends Mock implements FileStore {}
 
-class MockFirestoreService extends Mock implements FirestoreService {}
+class MockDataStore extends Mock implements DataStore {}

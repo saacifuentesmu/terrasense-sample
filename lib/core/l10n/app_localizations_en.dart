@@ -91,6 +91,17 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get switchCycleTitle => 'Switch to existing cycle';
+
+  @override
+  String switchCycleBody(int number, String startDate) {
+    return 'Cycle $number already exists (started $startDate). Switch to it?';
+  }
+
+  @override
+  String get switchAction => 'Switch';
+
+  @override
   String cycleCreated(int number, int bags) {
     return 'Cycle $number created ($bags bags).';
   }

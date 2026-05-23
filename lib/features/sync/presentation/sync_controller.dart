@@ -33,20 +33,17 @@ class _SyncControllerState extends ConsumerState<SyncController>
     _init();
   }
 
-  bool get _isAuthenticated =>
-      FirebaseAuth.instance.currentUser != null;
+  bool get _isAuthenticated => FirebaseAuth.instance.currentUser != null;
 
   Future<void> _init() async {
-    // SyncService is eagerly constructed with a resolved SharedPreferences
-    // (overridden in main.dart), so no async init step is needed here.
-    ref.read(syncStateProvider.notifier).refreshPendingCount();
-    _initialized = true;
-
-    // Trigger the initial sync once the first frame has rendered, rather
-    // than a fixed delay. Avoids racing the UI on slower devices and
-    // wasted wait on faster ones.
+    // Post-frame: writing StateNotifier.state during initState() trips the
+    // "used during build" assertion.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && _isAuthenticated) {
+      if (!mounted) return;
+      ref.read(syncStateProvider.notifier).refreshPendingCount();
+      _initialized = true;
+
+      if (_isAuthenticated) {
         appLogger.d('Sync: Initial sync on startup');
         ref.read(syncStateProvider.notifier).sync();
       }

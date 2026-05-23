@@ -41,25 +41,40 @@ class DeviceListScreen extends ConsumerWidget {
           ),
         ],
       ),
-      body: allCyclesAsync.when(
-        data: (allCycles) => ListView.builder(
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          itemCount: devices.length,
-          itemBuilder: (context, index) {
-            final device = devices[index];
-            final latest = allCycles[device.name];
-            return _DeviceCard(
-              deviceName: device.name,
-              deviceId: device.id,
-              latestCycle: latest,
-            );
-          },
-        ),
-        loading: () => const Center(
-          child: CircularProgressIndicator(),
-        ),
-        error: (_, __) => Center(
-          child: Text(l.errorLoadingCycles),
+      body: RefreshIndicator(
+        onRefresh: () async {
+          // Await the new fetch so the spinner stays visible until data lands.
+          ref.invalidate(allDevicesLatestCycleProvider);
+          await ref.read(allDevicesLatestCycleProvider.future);
+        },
+        child: allCyclesAsync.when(
+          // AlwaysScrollable so the pull gesture works even when the list is
+          // shorter than the viewport (RefreshIndicator needs a scrollable).
+          data: (allCycles) => ListView.builder(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            itemCount: devices.length,
+            itemBuilder: (context, index) {
+              final device = devices[index];
+              final latest = allCycles[device.name];
+              return _DeviceCard(
+                deviceName: device.name,
+                deviceId: device.id,
+                latestCycle: latest,
+              );
+            },
+          ),
+          loading: () => const Center(child: CircularProgressIndicator()),
+          // Scrollable so pull-to-refresh still works from the error state.
+          error: (_, __) => ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            children: [
+              SizedBox(
+                height: MediaQuery.of(context).size.height * 0.7,
+                child: Center(child: Text(l.errorLoadingCycles)),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -86,8 +101,7 @@ class _DeviceCard extends StatelessWidget {
 
   String _subtitleLine(AppLocalizations l) {
     if (latestCycle != null) {
-      final date = DateFormat('yyyy-MM-dd')
-          .format(latestCycle!.startDate);
+      final date = DateFormat('yyyy-MM-dd').format(latestCycle!.startDate);
       return '$date (${latestCycle!.bags} ${l.bags.toLowerCase()})';
     }
     return l.noCycles;
@@ -98,41 +112,30 @@ class _DeviceCard extends StatelessWidget {
     final l = context.l10n;
 
     return Card(
-      margin: const EdgeInsets.symmetric(
-        vertical: 4,
-        horizontal: 16,
-      ),
+      margin: const EdgeInsets.symmetric(vertical: 4, horizontal: 16),
       child: ListTile(
         dense: true,
         visualDensity: VisualDensity.compact,
         title: Text(
           _titleLine(),
-          style: const TextStyle(
-            fontWeight: FontWeight.bold,
-            fontSize: 15,
-          ),
+          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
         ),
-        subtitle: Text(
-          _subtitleLine(l),
-          style: const TextStyle(fontSize: 12),
-        ),
+        subtitle: Text(_subtitleLine(l), style: const TextStyle(fontSize: 12)),
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             FilledButton(
-              onPressed: () => context.push(
-                '/devices/$deviceId',
-                extra: deviceName,
-              ),
+              onPressed: () =>
+                  context.push('/devices/$deviceId', extra: deviceName),
               child: Text(l.enter),
             ),
             const SizedBox(width: 8),
             OutlinedButton(
               onPressed: latestCycle != null
                   ? () => context.push(
-                        '/devices/$deviceId/read',
-                        extra: deviceName,
-                      )
+                      '/devices/$deviceId/read',
+                      extra: deviceName,
+                    )
                   : null,
               child: Text(l.read),
             ),

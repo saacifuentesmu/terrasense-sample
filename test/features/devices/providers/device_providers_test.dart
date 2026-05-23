@@ -1,22 +1,22 @@
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:terrasense/core/backend/adapters/firebase_data_store.dart';
+import 'package:terrasense/core/backend/backend_providers.dart';
 import 'package:terrasense/core/backend/ports/auth_provider.dart';
-import 'package:terrasense/features/auth/providers/auth_providers.dart';
-import 'package:terrasense/features/devices/data/firestore_service.dart';
 import 'package:terrasense/features/devices/providers/device_providers.dart';
 
 void main() {
   group('allDevicesLatestCycleProvider', () {
     /// Builds a container with an authenticated user and a firestore-backed
-    /// FirestoreService. The auth override emits a single non-null user and
-    /// then the stream closes — this transitions [authStateProvider] from
-    /// AsyncLoading → AsyncData<AuthUser?> once and stays there.
+    /// DataStore. The auth override emits a single non-null user and then the
+    /// stream closes — this transitions [authStateProvider] from AsyncLoading
+    /// → AsyncData<AuthUser?> once and stays there.
     ProviderContainer makeAuthenticatedContainer(FakeFirebaseFirestore fake) {
       return ProviderContainer(
         overrides: [
-          firestoreServiceProvider.overrideWithValue(
-            FirestoreService(firestore: fake),
+          dataStoreProvider.overrideWithValue(
+            FirebaseDataStore(firestore: fake),
           ),
           authStateProvider.overrideWith(
             (ref) => Stream<AuthUser?>.fromIterable([

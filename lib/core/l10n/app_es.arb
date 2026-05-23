@@ -28,6 +28,15 @@
   "newCycle": "Nuevo ciclo",
   "newCycleTitle": "Nuevo Ciclo ({number})",
   "switchedToCycle": "Cambió al ciclo {number}.",
+  "switchCycleTitle": "Cambiar a ciclo existente",
+  "switchCycleBody": "El ciclo {number} ya existe (inicio {startDate}). ¿Cambiar a él?",
+  "@switchCycleBody": {
+    "placeholders": {
+      "number": { "type": "int" },
+      "startDate": { "type": "String" }
+    }
+  },
+  "switchAction": "Cambiar",
   "cycleCreated": "Ciclo {number} creado ({bags} bolsas).",
   "cycleCreateFailed": "Error al crear ciclo en la nube.",
   "invalidCycleNumber": "Ingrese un número de ciclo válido.",

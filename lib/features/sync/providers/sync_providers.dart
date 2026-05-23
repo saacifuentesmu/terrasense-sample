@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:terrasense/core/backend/backend_providers.dart';
 import 'package:terrasense/core/constants/app_constants.dart';
 import 'package:terrasense/core/utils/app_logger.dart';
 import 'package:terrasense/features/devices/providers/device_providers.dart';
@@ -22,15 +23,16 @@ final sharedPreferencesProvider = Provider<SharedPreferences>((ref) {
 /// instance. No separate `initialize()` step.
 final syncServiceProvider = Provider<SyncService>((ref) {
   return SyncService(
-    storage: ref.watch(storageServiceProvider),
-    firestore: ref.watch(firestoreServiceProvider),
+    fileStore: ref.watch(fileStoreProvider),
+    dataStore: ref.watch(dataStoreProvider),
     prefs: ref.watch(sharedPreferencesProvider),
   );
 });
 
 /// Mutable sync state exposed to the UI.
-final syncStateProvider =
-    StateNotifierProvider<SyncStateNotifier, SyncState>((ref) {
+final syncStateProvider = StateNotifierProvider<SyncStateNotifier, SyncState>((
+  ref,
+) {
   return SyncStateNotifier(ref);
 });
 
@@ -125,19 +127,15 @@ class SyncStateNotifier extends StateNotifier<SyncState> {
   Future<void> markForUpload(String deviceName, int cycle) async {
     final service = _ref.read(syncServiceProvider);
     await service.markForUpload(deviceName, cycle);
-    state = state.copyWith(
-      pendingUploads: service.pendingUploadCount,
-    );
-    // Upload right away if online — don't wait for a network change, and
-    // bypass the throttle since fresh data just landed.
+    state = state.copyWith(pendingUploads: service.pendingUploadCount);
+    // Force-sync immediately on new data; skip the throttle and don't wait
+    // for a connectivity event.
     unawaited(sync(force: true));
   }
 
   /// Refreshes the pending count from SharedPreferences (e.g. on init).
   void refreshPendingCount() {
     final service = _ref.read(syncServiceProvider);
-    state = state.copyWith(
-      pendingUploads: service.pendingUploadCount,
-    );
+    state = state.copyWith(pendingUploads: service.pendingUploadCount);
   }
 }

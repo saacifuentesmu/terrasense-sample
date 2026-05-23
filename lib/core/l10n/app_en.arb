@@ -50,6 +50,15 @@
   "@switchedToCycle": {
     "placeholders": { "number": { "type": "int" } }
   },
+  "switchCycleTitle": "Switch to existing cycle",
+  "switchCycleBody": "Cycle {number} already exists (started {startDate}). Switch to it?",
+  "@switchCycleBody": {
+    "placeholders": {
+      "number": { "type": "int" },
+      "startDate": { "type": "String" }
+    }
+  },
+  "switchAction": "Switch",
   "cycleCreated": "Cycle {number} created ({bags} bags).",
   "@cycleCreated": {
     "placeholders": {

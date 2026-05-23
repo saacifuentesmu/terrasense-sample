@@ -1,11 +1,28 @@
 /// Which backend implements a given capability. Selected at startup by the
-/// composition root in core/backend/. Add capabilities (data, files, ...) here
-/// as their ports land.
+/// composition root in core/backend/.
 enum Backend { firebase, rest }
 
 class BackendConfig {
-  const BackendConfig({required this.auth});
+  const BackendConfig({
+    required this.auth,
+    required this.data,
+    required this.files,
+  });
   final Backend auth;
+  final Backend data;
+  final Backend files;
+}
+
+/// Optional capability flags — gate registration/permission requests, not
+/// just UI. A flag set to `false` means the corresponding adapter is not
+/// constructed at all (the composition root returns a no-op instead), so
+/// the product doesn't ship any of that capability's permissions or deps.
+///
+/// Mirrors `appConfig.featureFlags` in the RN template.
+class FeatureFlags {
+  const FeatureFlags({required this.ble, required this.push});
+  final bool ble;
+  final bool push;
 }
 
 abstract final class AppConstants {
@@ -15,7 +32,17 @@ abstract final class AppConstants {
   static const appId = 'io.seekio.terrasense';
 
   // ---- Backend selection ----
-  static const backend = BackendConfig(auth: Backend.firebase);
+  static const backend = BackendConfig(
+    auth: Backend.firebase,
+    data: Backend.firebase,
+    files: Backend.firebase,
+  );
+
+  // ---- Feature flags ----
+  // Cloud-only product: pairing transport not constructed. To enable BLE,
+  // flip `ble: true` and wire a real adapter in
+  // core/backend/backend_providers.dart.
+  static const featureFlags = FeatureFlags(ble: false, push: false);
 
   // ---- Devices ----
 

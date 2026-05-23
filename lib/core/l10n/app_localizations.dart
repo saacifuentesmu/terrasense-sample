@@ -242,6 +242,24 @@ abstract class AppLocalizations {
   /// **'Switched to cycle {number}.'**
   String switchedToCycle(int number);
 
+  /// No description provided for @switchCycleTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch to existing cycle'**
+  String get switchCycleTitle;
+
+  /// No description provided for @switchCycleBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Cycle {number} already exists (started {startDate}). Switch to it?'**
+  String switchCycleBody(int number, String startDate);
+
+  /// No description provided for @switchAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch'**
+  String get switchAction;
+
   /// No description provided for @cycleCreated.
   ///
   /// In en, this message translates to:

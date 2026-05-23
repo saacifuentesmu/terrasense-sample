@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:terrasense/core/backend/backend_providers.dart';
 import 'package:terrasense/core/extensions/extensions.dart';
 import 'package:terrasense/features/devices/data/csv_utils.dart';
 import 'package:terrasense/features/devices/models/cycle.dart';
@@ -97,8 +98,8 @@ class _DataReadScreenState extends ConsumerState<DataReadScreen> {
       file.parent.createSync(recursive: true);
     }
 
-    final storage = ref.read(storageServiceProvider);
-    final result = await storage.downloadCsv(
+    final fileStore = ref.read(fileStoreProvider);
+    final result = await fileStore.downloadCsv(
       localPath,
       _deviceName,
       cycle,

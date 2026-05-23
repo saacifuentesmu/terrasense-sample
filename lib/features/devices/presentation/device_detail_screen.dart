@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
+import 'package:terrasense/core/backend/backend_providers.dart';
 import 'package:terrasense/core/extensions/extensions.dart';
 import 'package:terrasense/core/utils/error_handler.dart';
 import 'package:terrasense/features/devices/data/csv_utils.dart';
@@ -18,8 +19,7 @@ class DeviceDetailScreen extends ConsumerStatefulWidget {
   final String deviceId;
 
   @override
-  ConsumerState<DeviceDetailScreen> createState() =>
-      _DeviceDetailScreenState();
+  ConsumerState<DeviceDetailScreen> createState() => _DeviceDetailScreenState();
 }
 
 class _DeviceDetailScreenState extends ConsumerState<DeviceDetailScreen> {
@@ -49,10 +49,7 @@ class _DeviceDetailScreenState extends ConsumerState<DeviceDetailScreen> {
   String get _deviceName {
     final devices = ref.read(deviceListProvider);
     return devices
-        .firstWhere(
-          (d) => d.id == widget.deviceId,
-          orElse: () => devices.first,
-        )
+        .firstWhere((d) => d.id == widget.deviceId, orElse: () => devices.first)
         .name;
   }
 
@@ -115,25 +112,66 @@ class _DeviceDetailScreenState extends ConsumerState<DeviceDetailScreen> {
       _isCreatingNewCycle = true;
       return;
     }
-    final sorted = cycles.keys.toList()
-      ..sort((a, b) => b.compareTo(a));
+    final sorted = cycles.keys.toList()..sort((a, b) => b.compareTo(a));
     _currentCycle = cycles[sorted.first];
     _cycleCtl.text = _currentCycle!.number.toString();
   }
 
-  Future<void> _createNewCycle(
-    Map<int, Cycle> existingCycles,
-  ) async {
+  /// Resets the cycle text field to [_currentCycle], or blank if none.
+  /// Called when the user cancels a switch/create so the field doesn't keep
+  /// showing a number that isn't actually active.
+  void _resetCycleField() {
+    if (!mounted) return;
+    setState(() {
+      _cycleCtl.text = _currentCycle?.number.toString() ?? '';
+    });
+  }
+
+  /// Asks the user to confirm switching to an already-existing cycle.
+  /// Defaults to "no" if dismissed via barrier tap or back button.
+  Future<bool> _confirmSwitchToExisting(int number, Cycle existing) async {
+    final l = context.l10n;
+    final startStr = DateFormat('yyyy-MM-dd').format(existing.startDate);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(l.switchCycleTitle),
+        content: Text(l.switchCycleBody(number, startStr)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(l.cancel),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(l.switchAction),
+          ),
+        ],
+      ),
+    );
+    return confirmed ?? false;
+  }
+
+  Future<void> _createNewCycle(Map<int, Cycle> existingCycles) async {
     final l = context.l10n;
     final enteredNumber = int.tryParse(_cycleCtl.text.trim());
     if (enteredNumber == null || enteredNumber <= 0) {
       _showSnack(l.invalidCycleNumber, isError: true);
+      _resetCycleField();
       return;
     }
 
     if (existingCycles.containsKey(enteredNumber)) {
+      // Confirm before switching: a mistyped digit shouldn't silently move
+      // data entry into a different cycle.
+      final existing = existingCycles[enteredNumber]!;
+      final confirmed = await _confirmSwitchToExisting(enteredNumber, existing);
+      if (!confirmed) {
+        _resetCycleField();
+        return;
+      }
       setState(() {
-        _currentCycle = existingCycles[enteredNumber];
+        _currentCycle = existing;
         _isCreatingNewCycle = false;
       });
       _showSnack(l.switchedToCycle(enteredNumber));
@@ -158,9 +196,7 @@ class _DeviceDetailScreenState extends ConsumerState<DeviceDetailScreen> {
                 border: const OutlineInputBorder(),
               ),
               keyboardType: TextInputType.number,
-              inputFormatters: [
-                FilteringTextInputFormatter.digitsOnly,
-              ],
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
               validator: (v) {
                 if (v == null || v.trim().isEmpty) {
                   return l.required;
@@ -181,10 +217,7 @@ class _DeviceDetailScreenState extends ConsumerState<DeviceDetailScreen> {
             TextButton(
               onPressed: () {
                 if (formKey.currentState!.validate()) {
-                  Navigator.pop(
-                    ctx,
-                    int.parse(bagsCtl.text.trim()),
-                  );
+                  Navigator.pop(ctx, int.parse(bagsCtl.text.trim()));
                 }
               },
               child: Text(l.next),
@@ -193,8 +226,15 @@ class _DeviceDetailScreenState extends ConsumerState<DeviceDetailScreen> {
         );
       },
     );
-    bagsCtl.dispose();
-    if (bags == null || !mounted) return;
+    // Defer disposal past the dialog's exit animation; the AnimatedBuilder
+    // rebuilds the TextFormField one more frame and would read a disposed
+    // controller otherwise.
+    WidgetsBinding.instance.addPostFrameCallback((_) => bagsCtl.dispose());
+    if (bags == null) {
+      _resetCycleField();
+      return;
+    }
+    if (!mounted) return;
 
     final startDate = await showDatePicker(
       context: context,
@@ -202,7 +242,11 @@ class _DeviceDetailScreenState extends ConsumerState<DeviceDetailScreen> {
       firstDate: DateTime(2020),
       lastDate: DateTime.now().add(const Duration(days: 365)),
     );
-    if (startDate == null || !mounted) return;
+    if (startDate == null) {
+      _resetCycleField();
+      return;
+    }
+    if (!mounted) return;
 
     final newCycle = Cycle(
       number: enteredNumber,
@@ -210,9 +254,8 @@ class _DeviceDetailScreenState extends ConsumerState<DeviceDetailScreen> {
       bags: bags,
     );
 
-    final firestore = ref.read(firestoreServiceProvider);
-    final ok =
-        await firestore.createOrUpdateCycle(_deviceName, newCycle);
+    final store = ref.read(dataStoreProvider);
+    final ok = await store.createOrUpdateCycle(_deviceName, newCycle);
     if (!ok) {
       if (mounted) {
         _showSnack(l.cycleCreateFailed, isError: true);
@@ -228,7 +271,11 @@ class _DeviceDetailScreenState extends ConsumerState<DeviceDetailScreen> {
       _cycleCtl.text = enteredNumber.toString();
       _isCreatingNewCycle = false;
     });
-    ref.invalidate(deviceCyclesProvider(_deviceName));
+    // Invalidate both: the per-device doc (this screen) and the meta/latest
+    // summary (home screen) — they're separate provider caches.
+    ref
+      ..invalidate(deviceCyclesProvider(_deviceName))
+      ..invalidate(allDevicesLatestCycleProvider);
     _showSnack(l.cycleCreated(enteredNumber, bags));
   }
 
@@ -240,7 +287,12 @@ class _DeviceDetailScreenState extends ConsumerState<DeviceDetailScreen> {
     if (_isSubmitting) return;
     final l = context.l10n;
 
-    if (_currentCycle == null) {
+    // Dispatch to _createNewCycle when there's no active cycle or the user
+    // typed a different number; it handles both "switch to existing" and
+    // "create new" branches.
+    final typed = int.tryParse(_cycleCtl.text.trim());
+    final divergent = typed != null && typed != _currentCycle?.number;
+    if (_currentCycle == null || divergent) {
       await _createNewCycle(existingCycles);
       if (_currentCycle == null) return;
     }
@@ -261,10 +313,7 @@ class _DeviceDetailScreenState extends ConsumerState<DeviceDetailScreen> {
         _selectedTime.hour,
         _selectedTime.minute,
       );
-      final day = max(
-        1,
-        entryDt.difference(cycle.startDate).inDays + 1,
-      );
+      final day = max(1, entryDt.difference(cycle.startDate).inDays + 1);
 
       final row = [
         day.toString(),
@@ -413,24 +462,18 @@ class _DeviceDetailScreenState extends ConsumerState<DeviceDetailScreen> {
     return Scaffold(
       appBar: AppBar(title: Text(_deviceName)),
       body: cyclesAsync.when(
-        loading: () =>
-            const Center(child: CircularProgressIndicator()),
+        loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(
-                Icons.error_outline,
-                color: Colors.red,
-                size: 48,
-              ),
+              const Icon(Icons.error_outline, color: Colors.red, size: 48),
               const SizedBox(height: 8),
               Text('${l.errorLoadingCycles}: $e'),
               const SizedBox(height: 16),
               FilledButton(
-                onPressed: () => ref.invalidate(
-                  deviceCyclesProvider(_deviceName),
-                ),
+                onPressed: () =>
+                    ref.invalidate(deviceCyclesProvider(_deviceName)),
                 child: Text(l.retry),
               ),
             ],
@@ -488,9 +531,7 @@ class _DeviceDetailScreenState extends ConsumerState<DeviceDetailScreen> {
                       isDense: true,
                     ),
                     keyboardType: TextInputType.number,
-                    inputFormatters: [
-                      FilteringTextInputFormatter.digitsOnly,
-                    ],
+                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                     enabled: !_isSubmitting,
                   ),
                 ),
@@ -500,8 +541,7 @@ class _DeviceDetailScreenState extends ConsumerState<DeviceDetailScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      if (!_isCreatingNewCycle &&
-                          cycle != null) ...[
+                      if (!_isCreatingNewCycle && cycle != null) ...[
                         Text(
                           '${l.start}: $startStr',
                           style: const TextStyle(fontSize: 13),
@@ -536,48 +576,56 @@ class _DeviceDetailScreenState extends ConsumerState<DeviceDetailScreen> {
 
             // Temperatures
             _section(l.temperatures, [
-              _field(l.roomTemp, _roomTempCtl,
-                  keyboard:
-                      const TextInputType.numberWithOptions(
-                    decimal: true,
-                  ),
-                  validator: _validateTemp),
+              _field(
+                l.roomTemp,
+                _roomTempCtl,
+                keyboard: const TextInputType.numberWithOptions(decimal: true),
+                validator: _validateTemp,
+              ),
               Row(
                 children: [
                   Expanded(
-                    child: _field(l.bag1, _temp1Ctl,
-                        keyboard:
-                            const TextInputType.numberWithOptions(
-                          decimal: true,
-                        ),
-                        validator: _validateTemp),
+                    child: _field(
+                      l.bag1,
+                      _temp1Ctl,
+                      keyboard: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      validator: _validateTemp,
+                    ),
                   ),
                   const SizedBox(width: 5),
                   Expanded(
-                    child: _field(l.bag2, _temp2Ctl,
-                        keyboard:
-                            const TextInputType.numberWithOptions(
-                          decimal: true,
-                        ),
-                        validator: _validateTemp),
+                    child: _field(
+                      l.bag2,
+                      _temp2Ctl,
+                      keyboard: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      validator: _validateTemp,
+                    ),
                   ),
                   const SizedBox(width: 5),
                   Expanded(
-                    child: _field(l.bag3, _temp3Ctl,
-                        keyboard:
-                            const TextInputType.numberWithOptions(
-                          decimal: true,
-                        ),
-                        validator: _validateTemp),
+                    child: _field(
+                      l.bag3,
+                      _temp3Ctl,
+                      keyboard: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      validator: _validateTemp,
+                    ),
                   ),
                   const SizedBox(width: 5),
                   Expanded(
-                    child: _field(l.bag4, _temp4Ctl,
-                        keyboard:
-                            const TextInputType.numberWithOptions(
-                          decimal: true,
-                        ),
-                        validator: _validateTemp),
+                    child: _field(
+                      l.bag4,
+                      _temp4Ctl,
+                      keyboard: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      validator: _validateTemp,
+                    ),
                   ),
                 ],
               ),
@@ -589,18 +637,23 @@ class _DeviceDetailScreenState extends ConsumerState<DeviceDetailScreen> {
               Row(
                 children: [
                   Expanded(
-                    child: _field(l.humidity, _humidityCtl,
-                        keyboard:
-                            const TextInputType.numberWithOptions(
-                          decimal: true,
-                        ),
-                        validator: _validateHumidity),
+                    child: _field(
+                      l.humidity,
+                      _humidityCtl,
+                      keyboard: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      validator: _validateHumidity,
+                    ),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
-                    child: _field(l.co2, _co2Ctl,
-                        keyboard: TextInputType.number,
-                        validator: _validateCO2),
+                    child: _field(
+                      l.co2,
+                      _co2Ctl,
+                      keyboard: TextInputType.number,
+                      validator: _validateCO2,
+                    ),
                   ),
                 ],
               ),
@@ -643,29 +696,29 @@ class _DeviceDetailScreenState extends ConsumerState<DeviceDetailScreen> {
 
             // Irrigation & observations
             _section(l.irrigationAndObs, [
-              _field(l.irrigation, _irrigationCtl,
-                  keyboard:
-                      const TextInputType.numberWithOptions(
-                    decimal: true,
-                  ),
-                  validator: _validateNonNeg),
-              _field(l.observations, _observationsCtl,
-                  keyboard: TextInputType.multiline,
-                  maxLines: 3),
+              _field(
+                l.irrigation,
+                _irrigationCtl,
+                keyboard: const TextInputType.numberWithOptions(decimal: true),
+                validator: _validateNonNeg,
+              ),
+              _field(
+                l.observations,
+                _observationsCtl,
+                keyboard: TextInputType.multiline,
+                maxLines: 3,
+              ),
             ]),
             const SizedBox(height: 20),
 
             // Submit
             Center(
               child: FilledButton.icon(
-                onPressed:
-                    _isSubmitting ? null : () => _submit(cycles),
+                onPressed: _isSubmitting ? null : () => _submit(cycles),
                 icon: _isSubmitting
                     ? const SizedBox.square(
                         dimension: 18,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                        ),
+                        child: CircularProgressIndicator(strokeWidth: 2),
                       )
                     : const Icon(Icons.save),
                 label: Text(l.saveData),
@@ -690,10 +743,7 @@ class _DeviceDetailScreenState extends ConsumerState<DeviceDetailScreen> {
         ),
         const SizedBox(height: 8),
         ...children.map(
-          (c) => Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: c,
-          ),
+          (c) => Padding(padding: const EdgeInsets.only(bottom: 10), child: c),
         ),
       ],
     );
@@ -707,19 +757,13 @@ class _DeviceDetailScreenState extends ConsumerState<DeviceDetailScreen> {
     int maxLines = 1,
     String? Function(String?)? validator,
   }) {
-    final effectiveFormatters = formatters ??
-        (keyboard ==
-                const TextInputType.numberWithOptions(
-                  decimal: true,
-                )
-            ? [
-                FilteringTextInputFormatter.allow(
-                  RegExp(r'^\d*[.,]?\d*'),
-                ),
-              ]
+    final effectiveFormatters =
+        formatters ??
+        (keyboard == const TextInputType.numberWithOptions(decimal: true)
+            ? [FilteringTextInputFormatter.allow(RegExp(r'^\d*[.,]?\d*'))]
             : keyboard == TextInputType.number
-                ? [FilteringTextInputFormatter.digitsOnly]
-                : null);
+            ? [FilteringTextInputFormatter.digitsOnly]
+            : null);
 
     return TextFormField(
       controller: controller,

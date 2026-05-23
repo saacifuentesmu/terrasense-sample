@@ -4,10 +4,10 @@ import 'dart:io';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:terrasense/core/backend/ports/data_store.dart';
+import 'package:terrasense/core/backend/ports/file_store.dart';
 import 'package:terrasense/core/utils/app_logger.dart';
 import 'package:terrasense/features/devices/data/csv_utils.dart';
-import 'package:terrasense/features/devices/data/firestore_service.dart';
-import 'package:terrasense/features/devices/data/storage_service.dart';
 import 'package:terrasense/features/devices/models/device.dart';
 
 /// A single device+cycle waiting to be uploaded.
@@ -29,10 +29,7 @@ class PendingUpload {
   final String deviceName;
   final int cycle;
 
-  Map<String, dynamic> toJson() => {
-        'deviceName': deviceName,
-        'cycle': cycle,
-      };
+  Map<String, dynamic> toJson() => {'deviceName': deviceName, 'cycle': cycle};
 
   @override
   bool operator ==(Object other) =>
@@ -57,24 +54,22 @@ class PendingUpload {
 /// Resolves the on-disk path for a (deviceName, cycle) CSV. Injectable so
 /// tests can swap [CsvUtils.getLocalFilePath] for a stub that points at a
 /// real tmp file (or returns null).
-typedef LocalPathResolver = Future<String?> Function(
-  String deviceName,
-  int cycle,
-);
+typedef LocalPathResolver =
+    Future<String?> Function(String deviceName, int cycle);
 
 class SyncService {
   SyncService({
-    required StorageService storage,
-    required FirestoreService firestore,
+    required FileStore fileStore,
+    required DataStore dataStore,
     required SharedPreferences prefs,
     LocalPathResolver? localPathResolver,
-  })  : _storage = storage,
-        _firestore = firestore,
-        _prefs = prefs,
-        _resolveLocalPath = localPathResolver ?? CsvUtils.getLocalFilePath;
+  }) : _fileStore = fileStore,
+       _dataStore = dataStore,
+       _prefs = prefs,
+       _resolveLocalPath = localPathResolver ?? CsvUtils.getLocalFilePath;
 
-  final StorageService _storage;
-  final FirestoreService _firestore;
+  final FileStore _fileStore;
+  final DataStore _dataStore;
   final SharedPreferences _prefs;
   final LocalPathResolver _resolveLocalPath;
 
@@ -227,8 +222,10 @@ class SyncService {
     await Future.wait<void>(
       pending.map((entry) async {
         try {
-          final localPath =
-              await _resolveLocalPath(entry.deviceName, entry.cycle);
+          final localPath = await _resolveLocalPath(
+            entry.deviceName,
+            entry.cycle,
+          );
           if (localPath == null || !File(localPath).existsSync()) {
             // Don't drop the entry — the file may reappear (e.g. storage
             // permission glitch, transient FS error). Try again next sync.
@@ -237,7 +234,7 @@ class SyncService {
             );
             return;
           }
-          final ok = await _storage.uploadCsv(
+          final ok = await _fileStore.uploadCsv(
             localPath,
             entry.deviceName,
             entry.cycle,
@@ -274,12 +271,15 @@ class SyncService {
     await Future.wait(
       devices.map((device) async {
         try {
-          final latestCycle =
-              await _firestore.getLatestCycleNumber(device.name);
+          final latestCycle = await _dataStore.getLatestCycleNumber(
+            device.name,
+          );
           if (latestCycle == null) return;
 
-          final remoteTime =
-              await _storage.getFileUpdatedTime(device.name, latestCycle);
+          final remoteTime = await _fileStore.getFileUpdatedTime(
+            device.name,
+            latestCycle,
+          );
           if (remoteTime == null) return; // no remote file yet
 
           final localTime = await CsvUtils.getLocalFileModifiedTime(
@@ -289,20 +289,20 @@ class SyncService {
 
           // Download if no local file or remote is newer.
           if (localTime == null || remoteTime.isAfter(localTime)) {
-            final localPath =
-                await CsvUtils.getLocalFilePath(device.name, latestCycle);
+            final localPath = await CsvUtils.getLocalFilePath(
+              device.name,
+              latestCycle,
+            );
             if (localPath == null) return;
 
-            final file = await _storage.downloadCsv(
+            final file = await _fileStore.downloadCsv(
               localPath,
               device.name,
               latestCycle,
             );
             if (file != null) {
               downloadedCount++;
-              appLogger.d(
-                'Sync: Downloaded ${device.name} cycle $latestCycle',
-              );
+              appLogger.d('Sync: Downloaded ${device.name} cycle $latestCycle');
             }
           }
         } on Exception catch (e, s) {
