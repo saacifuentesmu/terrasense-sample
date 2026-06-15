@@ -2,7 +2,10 @@
 
 > Shared as a code sample. Firebase project IDs, API keys, signing keys, and client data have been redacted. Use `.env.example` and the `google-services.json.example` files as templates if you want to run the app against your own Firebase project.
 
-IoT farm monitoring companion app by **Seekio**, built with Flutter.
+IoT farm monitoring companion app by **Seekio**, built with Flutter. It's the app
+half of the **TerraSense IoT** system — the nRF52840 sensor mesh, firmware, and
+gateway live in a separate repo (`terrasense-iot`), decoupled behind a versioned
+data contract.
 
 Structured as a **starting point** for IoT companion apps: product-specific values (device names, counts, IDs, Firestore collections, CSV schema) are centralised in `app_constants.dart`. Reusing this for a new product is a rebrand + Firestore schema migration, not a translation — the data shape itself ships in Spanish (`ciclos`, `bolsas`, `Día`, `T Sala`, …) and any new product should define its own schema rather than reuse these names.
 
